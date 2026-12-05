@@ -13,16 +13,16 @@ export default function handler(req, res) {
     res.setHeader("Allow", "GET");
     return send(res, 405, { status: "method_not_allowed" });
   }
-  const model = configuredModel();
+  const geminiConfigured = Boolean((process.env.GEMINI_API_KEY || "").trim());
+  const huggingFaceConfigured = Boolean((process.env.HF_TOKEN || "").trim());
   const apiTokenConfigured = Boolean((process.env.IKAR_API_TOKEN || "").trim());
-  const providerTokenConfigured = Boolean((process.env.HF_TOKEN || "").trim());
   return send(res, 200, {
     service: "IKAR Assistant API",
     status: "online",
-    provider: "Hugging Face Inference Providers",
     authentication_configured: apiTokenConfigured,
-    model_configured: Boolean(model),
-    provider_token_configured: providerTokenConfigured,
-    model
+    providers: {
+      gemini: { configured: geminiConfigured, model: configuredModel("gemini") },
+      huggingface: { configured: huggingFaceConfigured, model: configuredModel("huggingface") }
+    }
   });
 }
