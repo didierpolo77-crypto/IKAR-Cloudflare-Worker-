@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   bearerAuthorized, buildGeminiPayload, configuredModel, extractGeminiReply,
-  normalizeChatPayload, normalizeProvider, providerFailure
+  normalizeChatPayload, normalizeProvider, parseAgentPlan, providerFailure
 } from "../lib/ai.js";
 
 test("Bearer token comparison accepts only the exact configured token", () => {
@@ -50,4 +50,27 @@ test("provider-specific model defaults and safe error mapping", () => {
   assert.equal(providerFailure(429, "gemini").error, "ai_rate_limited");
   assert.equal(providerFailure(401, "gemini").error, "ai_provider_auth_failed");
   assert.equal(providerFailure(504, "gemini").status, 504);
+});
+
+
+test("agent mode is opt-in and accepts only a constrained action catalogue", () => {
+  assert.equal(normalizeChatPayload({ message: "Salut" }).agentMode, false);
+  assert.equal(normalizeChatPayload({ message: "Ouvre Chrome", provider: "gemini", agentMode: true }).agentMode, true);
+  const plan = parseAgentPlan(JSON.stringify({
+    message: "Je peux ouvrir Chrome.",
+    action: { id: "open_app", parameters: { app_name: "Chrome" }, risk: "low", requires_confirmation: true }
+  }));
+  assert.equal(plan.action.id, "open_app");
+  assert.equal(plan.action.requires_confirmation, true);
+  assert.equal(parseAgentPlan(JSON.stringify({
+    message: "Supprime les fichiers.",
+    action: { id: "delete_file", parameters: {}, risk: "destructive", requires_confirmation: false }
+  })), null);
+  assert.equal(parseAgentPlan("not json"), null);
+});
+
+test("agent Gemini payload uses JSON-only decision instructions", () => {
+  const payload = buildGeminiPayload("Ouvre Chrome", [], true);
+  assert.match(payload.systemInstruction.parts[0].text, /EXCLUSIVEMENT/);
+  assert.equal(payload.generationConfig.responseMimeType, "application/json");
 });

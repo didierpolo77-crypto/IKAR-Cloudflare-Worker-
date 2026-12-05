@@ -6,7 +6,8 @@ import {
   GEMINI_API_BASE,
   HF_CHAT_URL,
   normalizeChatPayload,
-  providerFailure
+  providerFailure,
+  parseAgentPlan,
 } from "../../lib/ai.js";
 
 export const config = { maxDuration: 60 };
@@ -47,7 +48,10 @@ export default async function handler(req, res) {
     return send(res, 400, { error: normalized.error, message: messages[normalized.error] });
   }
 
-  const { provider, message, history } = normalized;
+  const { provider, message, history, agentMode } = normalized;
+  if (agentMode && provider !== "gemini") {
+    return send(res, 400, { error: "agent_requires_gemini", message: "Le mode décisionnel IKAR nécessite le fournisseur Gemini." });
+  }
   const model = configuredModel(provider);
   let upstream;
   try {
@@ -58,7 +62,7 @@ export default async function handler(req, res) {
       upstream = await fetch(url, {
         method: "POST",
         headers: { "x-goog-api-key": key, "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify(buildGeminiPayload(message, history)),
+        body: JSON.stringify(buildGeminiPayload(message, history, agentMode)),
         signal: AbortSignal.timeout(50_000)
       });
     } else {
@@ -104,11 +108,17 @@ export default async function handler(req, res) {
     return send(res, 502, { error: "empty_ai_response", message: "Le modèle IA a renvoyé une réponse vide." });
   }
 
+  const agentPlan = agentMode ? parseAgentPlan(reply.trim()) : null;
+  if (agentMode && !agentPlan) {
+    return send(res, 502, { error: "invalid_agent_plan", message: "Gemini a renvoyé un plan invalide. Aucune action ne sera proposée." });
+  }
+
   return send(res, 200, {
     service: "IKAR Assistant API",
     status: "ok",
     provider,
     model,
-    reply: reply.trim()
+    reply: reply.trim(),
+    ...(agentMode ? { agentPlan } : {})
   });
 }
