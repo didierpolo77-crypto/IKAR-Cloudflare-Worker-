@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 jobs:
-  syntax:
+  syntax-and-tests:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -19,5 +19,12 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Check server JavaScript syntax
-        run: node --check server.js
+      - name: Check backend and Vercel function syntax
+        run: |
+          node --check server.js
+          node --check lib/ai.js
+          node --check api/health.js
+          node --check api/v1/chat.js
+          node --check api/dns/resolve.js
+      - name: Run backend unit tests
+        run: npm test
