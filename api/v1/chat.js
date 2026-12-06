@@ -1,3 +1,4 @@
+import { allowChatRequest, verifyFirebaseBearer } from "../../lib/firebase-auth.js";
 import {
   bearerAuthorized,
   buildGeminiPayload,
@@ -28,9 +29,17 @@ export default async function handler(req, res) {
     return send(res, 405, { error: "method_not_allowed", message: "Utilise POST pour envoyer un message." });
   }
 
-  const apiToken = (process.env.IKAR_API_TOKEN || "").trim();
-  if (!apiToken) return send(res, 503, { error: "api_token_not_configured", message: "Le jeton d'accès IKAR n'est pas configuré sur Vercel." });
-  if (!bearerAuthorized(req.headers.authorization, apiToken)) return send(res, 401, { error: "invalid_api_token", message: "Jeton d'accès IKAR refusé." });
+  let firebaseUser = null;
+  if ((process.env.FIREBASE_PROJECT_ID || "").trim()) {
+    firebaseUser = await verifyFirebaseBearer(req.headers.authorization);
+    if (!firebaseUser) return send(res, 401, { error: "invalid_firebase_token", message: "Session Firebase invalide ou expirée. Relance IKAR pour te reconnecter." });
+    if (!allowChatRequest(firebaseUser.uid)) return send(res, 429, { error: "rate_limited", message: "Trop de demandes. Réessaie dans une minute." });
+  } else {
+    // Transitional compatibility until the Firebase project ID is configured on Vercel.
+    const apiToken = (process.env.IKAR_API_TOKEN || "").trim();
+    if (!apiToken) return send(res, 503, { error: "firebase_not_configured", message: "L'authentification Firebase n'est pas encore configurée sur Vercel." });
+    if (!bearerAuthorized(req.headers.authorization, apiToken)) return send(res, 401, { error: "invalid_api_token", message: "Jeton d'accès IKAR refusé." });
+  }
 
   let body = req.body;
   if (typeof body === "string") {
