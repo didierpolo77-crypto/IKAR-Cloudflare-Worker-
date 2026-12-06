@@ -11,6 +11,6 @@
     "test": "node --test"
   },
   "dependencies": {
-    "firebase-admin": "^13.5.0"
+    "jose": "^6.1.0"
   }
 }
