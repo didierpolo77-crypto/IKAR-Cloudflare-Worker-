@@ -15,11 +15,13 @@ export default function handler(req, res) {
   }
   const geminiConfigured = Boolean((process.env.GEMINI_API_KEY || "").trim());
   const huggingFaceConfigured = Boolean((process.env.HF_TOKEN || "").trim());
+  const firebaseConfigured = Boolean((process.env.FIREBASE_SERVICE_ACCOUNT_JSON || "").trim());
   const apiTokenConfigured = Boolean((process.env.IKAR_API_TOKEN || "").trim());
   return send(res, 200, {
     service: "IKAR Assistant API",
     status: "online",
-    authentication_configured: apiTokenConfigured,
+    authentication_configured: firebaseConfigured || apiTokenConfigured,
+    authentication: firebaseConfigured ? "firebase-anonymous" : (apiTokenConfigured ? "legacy-token" : "not-configured"),
     providers: {
       gemini: { configured: geminiConfigured, model: configuredModel("gemini") },
       huggingface: { configured: huggingFaceConfigured, model: configuredModel("huggingface") }
