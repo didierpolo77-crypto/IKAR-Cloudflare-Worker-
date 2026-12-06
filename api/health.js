@@ -15,7 +15,7 @@ export default function handler(req, res) {
   }
   const geminiConfigured = Boolean((process.env.GEMINI_API_KEY || "").trim());
   const huggingFaceConfigured = Boolean((process.env.HF_TOKEN || "").trim());
-  const firebaseConfigured = Boolean((process.env.FIREBASE_SERVICE_ACCOUNT_JSON || "").trim());
+  const firebaseConfigured = Boolean((process.env.FIREBASE_PROJECT_ID || "").trim());
   const apiTokenConfigured = Boolean((process.env.IKAR_API_TOKEN || "").trim());
   return send(res, 200, {
     service: "IKAR Assistant API",
