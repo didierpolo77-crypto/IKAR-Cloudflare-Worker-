@@ -13,7 +13,7 @@ A successful DNS response only confirms name resolution. It does not prove that 
 
 ## API routes
 
-All security and assistant routes require the IKAR bearer token unless otherwise stated.
+Security and assistant routes use the IKAR bearer token unless otherwise stated. Device telemetry is the exception: it requires a Firebase anonymous ID token.
 
 - `GET /health`: service status and non-secret configuration indicators.
 - `POST /api/dns/resolve`: authenticated AdGuard DNS-over-HTTPS lookup. JSON body: `{ "name": "example.com", "type": "A" }`. Supported types: A, AAAA, CNAME, MX, NS, TXT.
@@ -22,7 +22,7 @@ All security and assistant routes require the IKAR bearer token unless otherwise
 - `POST /v1/chat`: authenticated IKAR assistant chat.
 - `POST /api/v1/device-telemetry`: Firebase-authenticated device status and security-event upload; Vercel validates and forwards the bounded payload to the Base44 ingestion route. The device identifier is derived server-side from the Firebase anonymous UID.
 
-Authentication header: `Authorization: Bearer <IKAR_API_TOKEN>`.
+Authentication headers: `Authorization: Bearer <IKAR_API_TOKEN>` for the existing security/chat routes; `Authorization: Bearer <Firebase ID token>` for `POST /api/v1/device-telemetry`.
 
 ## Environment variables
 
