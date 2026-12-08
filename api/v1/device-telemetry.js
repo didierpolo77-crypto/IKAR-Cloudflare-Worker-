@@ -1,8 +1,6 @@
 import { verifyFirebaseBearer, allowChatRequest } from "../../lib/firebase-auth.js";
 import { normalizeDeviceTelemetry } from "../../lib/device-telemetry.js";
 
-const BASE44_DEFAULT_URL = "https://ikar-assistant-supervision-40364131.base44.app/api/device-telemetry";
-
 function send(res, status, data) {
   res.statusCode = status;
   res.setHeader("Content-Type", "application/json; charset=utf-8");
@@ -21,7 +19,8 @@ function parseBody(body) {
 }
 
 function base44Url() {
-  const raw = (process.env.BASE44_INGEST_URL || BASE44_DEFAULT_URL).trim();
+  const raw = (process.env.BASE44_INGEST_URL || "").trim();
+  if (!raw) return null;
   try {
     const url = new URL(raw);
     if (url.protocol !== "https:" || !url.hostname.endsWith(".base44.app") || url.pathname !== "/api/device-telemetry") {
