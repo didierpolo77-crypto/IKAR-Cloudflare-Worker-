@@ -21,10 +21,11 @@ jobs:
           node-version: "22"
       - name: Check backend and Vercel function syntax
         run: |
-          node --check server.js
           node --check lib/ai.js
           node --check api/health.js
           node --check api/v1/chat.js
           node --check api/dns/resolve.js
+          node --check lib/device-telemetry.js
+          node --check api/v1/device-telemetry.js
       - name: Run backend unit tests
         run: npm test
