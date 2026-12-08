@@ -20,6 +20,7 @@ All security and assistant routes require the IKAR bearer token unless otherwise
 - `POST /v1/security/domain-check`: authenticated domain or IP reputation check using DNS (for domains), URLhaus and ThreatFox. JSON body: `{ "domain": "example.com" }`.
 - `POST /v1/security/analyze`: authenticated AI-assisted interpretation of Android security metadata. This is an advisory analysis, not proof of malware.
 - `POST /v1/chat`: authenticated IKAR assistant chat.
+- `POST /api/v1/device-telemetry`: Firebase-authenticated device status and security-event upload; Vercel validates and forwards the bounded payload to the Base44 ingestion route. The device identifier is derived server-side from the Firebase anonymous UID.
 
 Authentication header: `Authorization: Bearer <IKAR_API_TOKEN>`.
 
@@ -31,6 +32,8 @@ Configure these in the Vercel project settings. Never commit their values or sha
 - `URLHAUS_AUTH_KEY`: abuse.ch Auth-Key used for URLhaus and ThreatFox requests.
 - `HF_TOKEN`: Hugging Face access token for AI routes.
 - `HF_MODEL`: optional model override.
+- `BASE44_INGEST_TOKEN`: shared secret used only by Vercel when forwarding telemetry to the Base44 server route. Set the same value as Base44's `IKAR_INGEST_TOKEN`; never put it in the Android app.
+- `BASE44_INGEST_URL`: optional HTTPS override for the Base44 `/api/device-telemetry` endpoint. Defaults to the IKAR Assistant - Supervision published app URL.
 
 Do not create a new `IKAR_API_TOKEN` without updating every client that uses the existing token. Keep secrets separate between Preview and Production environments as appropriate.
 
