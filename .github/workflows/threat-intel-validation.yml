@@ -1,0 +1,29 @@
+name: Threat intelligence ingestion validation
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [feature/threat-intel-auto-ingest]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22"
+      - name: Install dependencies
+        run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Syntax check threat-intel collector
+        run: node --check api/cron/threat-intel-sync.js
+      - name: Run unit tests
+        run: npm test
