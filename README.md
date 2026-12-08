@@ -13,15 +13,16 @@ A successful DNS response only confirms name resolution. It does not prove that 
 
 ## API routes
 
-All security and assistant routes require the IKAR bearer token unless otherwise stated.
+Security and assistant routes use the IKAR bearer token unless otherwise stated. Device telemetry is the exception: it requires a Firebase anonymous ID token.
 
 - `GET /health`: service status and non-secret configuration indicators.
 - `POST /api/dns/resolve`: authenticated AdGuard DNS-over-HTTPS lookup. JSON body: `{ "name": "example.com", "type": "A" }`. Supported types: A, AAAA, CNAME, MX, NS, TXT.
 - `POST /v1/security/domain-check`: authenticated domain or IP reputation check using DNS (for domains), URLhaus and ThreatFox. JSON body: `{ "domain": "example.com" }`.
 - `POST /v1/security/analyze`: authenticated AI-assisted interpretation of Android security metadata. This is an advisory analysis, not proof of malware.
 - `POST /v1/chat`: authenticated IKAR assistant chat.
+- `POST /api/v1/device-telemetry`: Firebase-authenticated device status and security-event upload; Vercel validates and forwards the bounded payload to the Base44 ingestion route. The device identifier is derived server-side from the Firebase anonymous UID.
 
-Authentication header: `Authorization: Bearer <IKAR_API_TOKEN>`.
+Authentication headers: `Authorization: Bearer <IKAR_API_TOKEN>` for the existing security/chat routes; `Authorization: Bearer <Firebase ID token>` for `POST /api/v1/device-telemetry`.
 
 ## Environment variables
 
@@ -31,6 +32,8 @@ Configure these in the Vercel project settings. Never commit their values or sha
 - `URLHAUS_AUTH_KEY`: abuse.ch Auth-Key used for URLhaus and ThreatFox requests.
 - `HF_TOKEN`: Hugging Face access token for AI routes.
 - `HF_MODEL`: optional model override.
+- `BASE44_INGEST_TOKEN`: shared secret used only by Vercel when forwarding telemetry to the Base44 server route. Set the same value as Base44's `IKAR_INGEST_TOKEN`; never put it in the Android app.
+- `BASE44_INGEST_URL`: required HTTPS URL of the published Base44 `/api/device-telemetry` endpoint. The telemetry route fails closed until this exact URL is configured; it does not guess a Base44 host.
 
 Do not create a new `IKAR_API_TOKEN` without updating every client that uses the existing token. Keep secrets separate between Preview and Production environments as appropriate.
 
