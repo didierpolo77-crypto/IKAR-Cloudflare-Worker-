@@ -19,7 +19,7 @@ The collector requires the Vercel Cron authorization header backed by `CRON_SECR
 | ThreatFox | `get_iocs`, 1 day | Recent IOCs; original confidence values are retained. Provider expiration and API rules apply. |
 | YARA Forge | Latest GitHub release metadata | Metadata only. The Full archive is not activated or represented as imported until its exact artifact is downloaded, checksum-verified, compiled with the Android YARA engine and tested. |
 
-The collector uses the existing abuse.ch Auth-Key configured as `URLHAUS_AUTH_KEY`. URLhaus, ThreatFox and MalwareBazaar require an Auth-Key for their community APIs.
+The collector uses the existing abuse.ch Auth-Key configured as `URLHAUS_AUTH_KEY` in Production and in the collector's Preview branch environment. URLhaus, ThreatFox and MalwareBazaar require an Auth-Key for their community APIs.
 
 ## Safety and data quality
 
