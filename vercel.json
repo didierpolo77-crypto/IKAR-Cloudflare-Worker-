@@ -1,4 +1,10 @@
 {
   "version": 2,
-  "framework": null
+  "framework": null,
+  "crons": [
+    {
+      "path": "/api/cron/threat-intel-sync",
+      "schedule": "0 4 * * *"
+    }
+  ]
 }
