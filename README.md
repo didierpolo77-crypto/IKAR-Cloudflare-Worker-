@@ -33,7 +33,7 @@ Configure these in the Vercel project settings. Never commit their values or sha
 - `HF_TOKEN`: Hugging Face access token for AI routes.
 - `HF_MODEL`: optional model override.
 - `BASE44_INGEST_TOKEN`: shared secret used only by Vercel when forwarding telemetry to the Base44 server route. Set the same value as Base44's `IKAR_INGEST_TOKEN`; never put it in the Android app.
-- `BASE44_INGEST_URL`: optional HTTPS override for the Base44 `/api/device-telemetry` endpoint. Defaults to the IKAR Assistant - Supervision published app URL.
+- `BASE44_INGEST_URL`: required HTTPS URL of the published Base44 `/api/device-telemetry` endpoint. The telemetry route fails closed until this exact URL is configured; it does not guess a Base44 host.
 
 Do not create a new `IKAR_API_TOKEN` without updating every client that uses the existing token. Keep secrets separate between Preview and Production environments as appropriate.
 
