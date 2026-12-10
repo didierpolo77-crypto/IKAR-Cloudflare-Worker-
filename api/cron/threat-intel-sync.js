@@ -31,12 +31,6 @@ function authorized(req) {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-function safeDate(value) {
-  if (!value || typeof value !== "string") return undefined;
-  const parsed = new Date(value.replace(" UTC", "Z").replace(" ", "T"));
-  return Number.isNaN(parsed.getTime()) ? undefined : parsed.toISOString();
-}
-
 function clean(value, max = 500) {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
 }
