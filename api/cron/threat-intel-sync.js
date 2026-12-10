@@ -1,4 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
+import { normalizeMalwareBazaar, normalizeThreatFox, normalizeUrlhaus } from "../../lib/threat-intel-feeds.js";
 
 const BASE44_INGEST_URL = (process.env.BASE44_THREAT_INTEL_INGEST_URL || "").trim();
 const BASE44_TOKEN = (process.env.BASE44_INGEST_TOKEN || "").trim();
@@ -130,21 +131,7 @@ async function syncMalwareBazaar() {
     body: form,
   });
   if (!["ok", "no_results"].includes(data.query_status)) throw new Error(`malwarebazaar_${clean(data.query_status, 80) || "invalid_status"}`);
-  const hashes = (Array.isArray(data.data) ? data.data : []).map((item) => ({
-    sha256: clean(item.sha256_hash, 64).toLowerCase(),
-    sha1: clean(item.sha1_hash, 40),
-    md5: clean(item.md5_hash, 32),
-    malware_family: clean(item.signature, 120),
-    malware_name: clean(item.signature, 160),
-    file_name: clean(item.file_name, 255),
-    file_type: clean(item.file_type, 80),
-    file_size: Number.isSafeInteger(Number(item.file_size)) ? Number(item.file_size) : undefined,
-    source_reference: item.sha256_hash ? `https://bazaar.abuse.ch/sample/${encodeURIComponent(item.sha256_hash)}/` : "",
-    first_seen: safeDate(item.first_seen),
-    last_seen: safeDate(item.last_seen),
-    tags: Array.isArray(item.tags) ? item.tags : (typeof item.tags === "string" ? item.tags.split(",").map((tag) => tag.trim()) : []),
-    severity: "high",
-  })).filter((item) => /^[a-f0-9]{64}$/.test(item.sha256));
+  const hashes = normalizeMalwareBazaar(data);
   const result = await sendBatches("malwarebazaar", hashes, "hashes", "recent_detections_48h");
   return { status: "success", ...result };
 }
@@ -153,43 +140,11 @@ async function syncUrlhaus() {
   if (!ABUSECH_KEY) throw new Error("abusech_auth_key_missing");
   const data = await fetchJson(FEEDS.urlhaus.url, { headers: { "Auth-Key": ABUSECH_KEY } });
   if (!["ok", "no_results"].includes(data.query_status)) throw new Error(`urlhaus_${clean(data.query_status, 80) || "invalid_status"}`);
-  const indicators = [];
-  for (const item of (Array.isArray(data.urls) ? data.urls : [])) {
-    const url = clean(item.url, 2048);
-    const host = clean(item.host, 253).toLowerCase();
-    const online = item.url_status === "online";
-    const details = [
-      `URLhaus ID: ${clean(item.id, 40)}`,
-      `status: ${clean(item.url_status, 20) || "unknown"}`,
-      `threat: ${clean(item.threat, 80)}`,
-      item.urlhaus_reference ? `reference: ${clean(item.urlhaus_reference, 300)}` : "",
-    ].filter(Boolean).join("; ");
-    if (url) indicators.push({
-      value: url, indicator_type: "url", severity: online ? "high" : "medium",
-      status: online ? "active" : "monitoring", description: details,
-      tags: Array.isArray(item.tags) ? item.tags : [], first_seen: safeDate(item.date_added),
-      last_seen: safeDate(item.date_added),
-    });
-    if (host && host.includes(".") && !/^[0-9.]+$/.test(host)) indicators.push({
-      value: host, indicator_type: "domain", severity: online ? "high" : "medium",
-      status: online ? "active" : "monitoring", description: `URLhaus host; ${details}`,
-      tags: Array.isArray(item.tags) ? item.tags : [], first_seen: safeDate(item.date_added),
-      last_seen: safeDate(item.date_added),
-    });
-  }
+  const indicators = normalizeUrlhaus(data);
   const result = await sendBatches("urlhaus", indicators, "indicators", "recent_3_days");
   return { status: "success", ...result };
 }
 
-function threatFoxType(value) {
-  const type = clean(value, 40).toLowerCase();
-  if (["domain", "fqdn"].includes(type)) return "domain";
-  if (["ip", "ip:port"].includes(type)) return "ip";
-  if (type === "url") return "url";
-  if (["md5", "sha1", "sha256", "hash"].includes(type)) return "hash";
-  if (type === "email") return "email";
-  return null;
-}
 
 async function syncThreatFox() {
   if (!ABUSECH_KEY) throw new Error("abusech_auth_key_missing");
@@ -199,27 +154,7 @@ async function syncThreatFox() {
     body: JSON.stringify({ query: "get_iocs", days: 1 }),
   });
   if (!["ok", "no_result"].includes(data.query_status)) throw new Error(`threatfox_${clean(data.query_status, 80) || "invalid_status"}`);
-  const indicators = (Array.isArray(data.data) ? data.data : []).map((item) => {
-    const type = threatFoxType(item.ioc_type);
-    if (!type) return null;
-    const confidence = Number(item.confidence_level);
-    const tags = Array.isArray(item.tags) ? item.tags : [];
-    return {
-      value: clean(item.ioc, 2048),
-      indicator_type: type,
-      confidence: Number.isFinite(confidence) ? confidence : undefined,
-      severity: Number.isFinite(confidence) && confidence >= 70 ? "high" : "medium",
-      status: "active",
-      description: [
-        clean(item.threat_type, 120),
-        clean(item.malware_printable, 160) || clean(item.malware, 160),
-        clean(item.reference, 300),
-      ].filter(Boolean).join("; "),
-      tags,
-      first_seen: safeDate(item.first_seen_utc),
-      last_seen: safeDate(item.last_seen_utc),
-    };
-  }).filter((item) => item?.value);
+  const indicators = normalizeThreatFox(data);
   const result = await sendBatches("threatfox", indicators, "indicators", "last_24_hours");
   return { status: "success", ...result };
 }
