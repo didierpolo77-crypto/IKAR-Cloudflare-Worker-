@@ -31,7 +31,7 @@ test("MalwareBazaar normalizer keeps hash metadata and never imports samples", (
 });
 
 test("MalwareBazaar rejects malformed hashes and accepts empty recent feed", () => {
-  assert.deepEqual(normalizeMalwareBazaar({ query_status: "ok", data: [{ sha256_hash: "bad" }] }), []);
+  assert.deepEqual(normalizeMalwareBazaar({ query_status: "ok", data: [{ sha256_hash: "bad" }, { sha256_hash: "a".repeat(65) }] }), []);
   assert.deepEqual(normalizeMalwareBazaar({ query_status: "no_results" }), []);
   assert.throws(() => normalizeMalwareBazaar({ query_status: "unknown" }), /invalid_response/);
 });
@@ -67,6 +67,11 @@ test("ThreatFox maps real hash IOC type names and keeps only provider confidence
   assert.equal(hash.severity, "high");
   assert.equal(low.confidence, undefined);
   assert.equal(low.severity, "medium");
+  const [blankConfidence] = normalizeThreatFox({
+    query_status: "ok",
+    data: [{ ioc: "blank.example", ioc_type: "domain", confidence_level: "   " }],
+  });
+  assert.equal(blankConfidence.confidence, undefined);
   assert.equal(normalizeThreatFox({ query_status: "no_result" }).length, 0);
 });
 
