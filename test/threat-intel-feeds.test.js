@@ -42,12 +42,15 @@ test("URLhaus preserves online/offline status and does not turn IPs into domains
     urls: [
       { id: "1", url: "https://bad.example/payload", host: "bad.example", url_status: "online", date_added: "2026-12-10 00:00:00 UTC", tags: ["exe"] },
       { id: "2", url: "http://192.0.2.4/a", host: "192.0.2.4", url_status: "offline" },
+      { id: "3", url: "https://uncertain.example/file", host: "uncertain.example", url_status: "unknown" },
     ],
   });
-  assert.equal(records.length, 3);
+  assert.equal(records.length, 5);
   assert.equal(records[0].status, "active");
   assert.equal(records[1].indicator_type, "domain");
   assert.equal(records[2].status, "monitoring");
+  assert.equal(records[3].status, "monitoring");
+  assert.equal(records[4].status, "monitoring");
   assert.equal(records.some((record) => record.value === "192.0.2.4" && record.indicator_type === "domain"), false);
   assert.equal(records[2].last_seen, undefined);
   assert.deepEqual(normalizeUrlhaus({ query_status: "no_results" }), []);
