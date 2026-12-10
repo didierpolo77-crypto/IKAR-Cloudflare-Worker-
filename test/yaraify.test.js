@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizeYaraifyLookup } from "../api/v1/yaraify.js";
+import { normalizeYaraifyLookup } from "../lib/yaraify.js";
 
 test("normalizes hash lookup and exposes only bounded YARA/ClamAV metadata", () => {
   const result = normalizeYaraifyLookup({
