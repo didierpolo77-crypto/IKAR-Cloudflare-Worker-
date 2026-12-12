@@ -1,18 +1,15 @@
 import { timingSafeEqual } from "node:crypto";
-import { normalizeMalwareBazaar, normalizeThreatFox, normalizeUrlhaus } from "../../lib/threat-intel-feeds.js";
 import { normalizeCertFrHashes } from "../../lib/certfr-feed.js";
+import { normalizeCirclEvent, selectRecentCirclEvents } from "../../lib/circl-feed.js";
 
 const BASE44_INGEST_URL = (process.env.BASE44_THREAT_INTEL_INGEST_URL || "").trim();
 const BASE44_TOKEN = (process.env.BASE44_INGEST_TOKEN || "").trim();
-const ABUSECH_KEY = (process.env.ABUSECH_AUTH_KEY || process.env.URLHAUS_AUTH_KEY || "").trim();
 const MAX_BATCH = 500;
 const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
 const FEEDS = {
-  malwarebazaar: { key: "malwarebazaar-community", url: "https://mb-api.abuse.ch/api/v1/" },
-  urlhaus: { key: "urlhaus-community", url: "https://urlhaus-api.abuse.ch/v1/urls/recent/limit/1000/" },
-  threatfox: { key: "threatfox-community", url: "https://threatfox-api.abuse.ch/api/v1/" },
   yara_forge: { key: "yara-forge-full", url: "https://api.github.com/repos/YARAHQ/yara-forge/releases/latest" },
   certfr: { key: "certfr-misp-hashes", url: "https://misp.cert.ssi.gouv.fr/feed-misp/hashes.csv" },
+  circl: { key: "circl-osint-misp", url: "https://www.circl.lu/doc/misp/feed-osint/" },
 };
 
 function send(res, status, body) {
@@ -37,7 +34,7 @@ function clean(value, max = 500) {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
 }
 
-async function fetchJson(url, options = {}) {
+async function fetchJson(url, options = {}, maxBytes = MAX_RESPONSE_BYTES) {
   const response = await fetch(url, {
     ...options,
     signal: AbortSignal.timeout(18_000),
@@ -49,7 +46,7 @@ async function fetchJson(url, options = {}) {
   });
   if (!response.ok) throw new Error(`provider_http_${response.status}`);
   const raw = await response.text();
-  if (Buffer.byteLength(raw, "utf8") > MAX_RESPONSE_BYTES) throw new Error("provider_response_too_large");
+  if (Buffer.byteLength(raw, "utf8") > maxBytes) throw new Error("provider_response_too_large");
   try { return JSON.parse(raw); } catch { throw new Error("provider_invalid_json"); }
 }
 
@@ -130,49 +127,35 @@ async function sendBatches(source, items, field, version = "") {
   return { received: items.length, added };
 }
 
-async function syncMalwareBazaar() {
-  if (!ABUSECH_KEY) throw new Error("abusech_auth_key_missing");
-  const form = new URLSearchParams({ query: "recent_detections", hours: "48" });
-  const data = await fetchJson(FEEDS.malwarebazaar.url, {
-    method: "POST",
-    headers: { "Auth-Key": ABUSECH_KEY, "Content-Type": "application/x-www-form-urlencoded" },
-    body: form,
-  });
-  if (!["ok", "no_results"].includes(data.query_status)) throw new Error(`malwarebazaar_${clean(data.query_status, 80) || "invalid_status"}`);
-  const hashes = normalizeMalwareBazaar(data);
-  const result = await sendBatches("malwarebazaar", hashes, "hashes", "recent_detections_48h");
-  return { status: "success", ...result };
-}
-
-async function syncUrlhaus() {
-  if (!ABUSECH_KEY) throw new Error("abusech_auth_key_missing");
-  const data = await fetchJson(FEEDS.urlhaus.url, { headers: { "Auth-Key": ABUSECH_KEY } });
-  if (!["ok", "no_results"].includes(data.query_status)) throw new Error(`urlhaus_${clean(data.query_status, 80) || "invalid_status"}`);
-  const indicators = normalizeUrlhaus(data);
-  const result = await sendBatches("urlhaus", indicators, "indicators", "recent_3_days");
-  return { status: "success", ...result };
-}
-
-
-async function syncThreatFox() {
-  if (!ABUSECH_KEY) throw new Error("abusech_auth_key_missing");
-  const data = await fetchJson(FEEDS.threatfox.url, {
-    method: "POST",
-    headers: { "Auth-Key": ABUSECH_KEY, "Content-Type": "application/json" },
-    body: JSON.stringify({ query: "get_iocs", days: 1 }),
-  });
-  if (!["ok", "no_result"].includes(data.query_status)) throw new Error(`threatfox_${clean(data.query_status, 80) || "invalid_status"}`);
-  const indicators = normalizeThreatFox(data);
-  const result = await sendBatches("threatfox", indicators, "indicators", "last_24_hours");
-  return { status: "success", ...result };
-}
-
 async function syncCertFr() {
   const feed = await fetchText(FEEDS.certfr.url);
   const indicators = normalizeCertFrHashes(feed.text);
   const version = clean(feed.lastModified, 80) || "current";
   const result = await sendBatches("certfr", indicators, "indicators", version);
   return { status: "success", ...result, last_modified: feed.lastModified || null };
+}
+
+async function syncCircl() {
+  const manifestUrl = FEEDS.circl.url + "manifest.json";
+  const manifest = await fetchJson(manifestUrl, {}, 2 * 1024 * 1024);
+  const events = selectRecentCirclEvents(manifest, Date.now(), 72, 40);
+  const indicators = [];
+  let fetchedEvents = 0;
+  for (let i = 0; i < events.length; i += 4) {
+    const group = events.slice(i, i + 4);
+    const payloads = await Promise.all(group.map(async (event) => {
+      const payload = await fetchJson(FEEDS.circl.url + encodeURIComponent(event.uuid) + ".json", {}, 2 * 1024 * 1024);
+      return { event, payload };
+    }));
+    for (const { event, payload } of payloads) {
+      indicators.push(...normalizeCirclEvent(payload, event.uuid));
+      fetchedEvents += 1;
+    }
+  }
+  const deduped = [...new Map(indicators.map((item) => [item.indicator_type + ":" + item.value, item])).values()];
+  const version = events[0]?.timestamp ? String(events[0].timestamp) : "no-recent-events";
+  const result = await sendBatches("circl", deduped, "indicators", version);
+  return { status: "success", ...result, events_fetched: fetchedEvents, manifest_events_selected: events.length };
 }
 
 async function syncYaraForge() {
@@ -183,15 +166,14 @@ async function syncYaraForge() {
   if (!version) throw new Error("yara_forge_release_tag_missing");
   const assets = Array.isArray(data.assets) ? data.assets : [];
   const fullAsset = assets.find((asset) => /full/i.test(clean(asset.name, 200)));
-  const metadata = {
+  await postBase44({
     source: "yara_forge",
     feed_key: FEEDS.yara_forge.key,
     version,
     hashes: [],
     indicators: [],
     yara_rules: [],
-  };
-  await postBase44(metadata);
+  });
   return {
     status: "metadata_only",
     version,
@@ -199,7 +181,7 @@ async function syncYaraForge() {
     full_package_asset: fullAsset ? clean(fullAsset.name, 200) : null,
     full_package_url: fullAsset ? clean(fullAsset.browser_download_url, 1000) : null,
     rules_imported: 0,
-    note: "Release metadata only; the Full archive must still be downloaded, checksum-verified and compiled with the Android YARA engine before rules can be enabled.",
+    note: "Release metadata only; the Full archive still requires download, checksum verification, compilation and Android engine tests.",
   };
 }
 
@@ -209,19 +191,14 @@ export default async function handler(req, res) {
     return send(res, 405, { error: "method_not_allowed" });
   }
   if (!authorized(req)) return send(res, 401, { error: "unauthorized" });
+  if (!BASE44_INGEST_URL || !BASE44_TOKEN) return send(res, 503, { error: "base44_ingest_not_configured" });
 
-  if (!BASE44_INGEST_URL || !BASE44_TOKEN) {
-    return send(res, 503, { error: "base44_ingest_not_configured" });
-  }
-
-  const results = {};
   const tasks = [
-    ["malwarebazaar", syncMalwareBazaar],
-    ["urlhaus", syncUrlhaus],
-    ["threatfox", syncThreatFox],
     ["yara_forge", syncYaraForge],
     ["certfr", syncCertFr],
+    ["circl", syncCircl],
   ];
+  const results = {};
   await Promise.all(tasks.map(async ([source, run]) => {
     try {
       results[source] = await run();
@@ -237,7 +214,7 @@ export default async function handler(req, res) {
     partial_success: failures > 0 && failures < tasks.length,
     scheduled_at: new Date().toISOString(),
     results,
-    note: "No malware samples are downloaded. YARA Forge is metadata-only until a separate archive validation pipeline is completed.",
+    note: "No malware samples are downloaded. CIRCL indicators are limited to recent MISP events and to_ids attributes. YARA Forge remains metadata-only.",
   });
 }
 
