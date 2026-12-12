@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { normalizeMalwareBazaar, normalizeThreatFox, normalizeUrlhaus } from "../../lib/threat-intel-feeds.js";
+import { normalizeCertFrHashes } from "../../lib/certfr-feed.js";
 
 const BASE44_INGEST_URL = (process.env.BASE44_THREAT_INTEL_INGEST_URL || "").trim();
 const BASE44_TOKEN = (process.env.BASE44_INGEST_TOKEN || "").trim();
@@ -11,6 +12,7 @@ const FEEDS = {
   urlhaus: { key: "urlhaus-community", url: "https://urlhaus-api.abuse.ch/v1/urls/recent/limit/1000/" },
   threatfox: { key: "threatfox-community", url: "https://threatfox-api.abuse.ch/api/v1/" },
   yara_forge: { key: "yara-forge-full", url: "https://api.github.com/repos/YARAHQ/yara-forge/releases/latest" },
+  certfr: { key: "certfr-misp-hashes", url: "https://misp.cert.ssi.gouv.fr/feed-misp/hashes.csv" },
 };
 
 function send(res, status, body) {
@@ -58,6 +60,18 @@ function base44Target() {
     throw new Error("base44_ingest_url_invalid");
   }
   return target.toString();
+}
+
+async function fetchText(url) {
+  const response = await fetch(url, {
+    signal: AbortSignal.timeout(18_000),
+    headers: { "User-Agent": "IKAR-Threat-Intelligence/1.0", Accept: "text/csv,text/plain;q=0.9,*/*;q=0.1" },
+  });
+  if (!response.ok) throw new Error(`provider_http_${response.status}`);
+  const raw = await response.text();
+  if (Buffer.byteLength(raw, "utf8") > MAX_RESPONSE_BYTES) throw new Error("provider_response_too_large");
+  if (/^\s*<!doctype html|^\s*<html/i.test(raw)) throw new Error("provider_invalid_csv");
+  return { text: raw, lastModified: response.headers.get("last-modified") || "" };
 }
 
 async function postBase44(payload) {
@@ -153,6 +167,14 @@ async function syncThreatFox() {
   return { status: "success", ...result };
 }
 
+async function syncCertFr() {
+  const feed = await fetchText(FEEDS.certfr.url);
+  const indicators = normalizeCertFrHashes(feed.text);
+  const version = clean(feed.lastModified, 80) || "current";
+  const result = await sendBatches("certfr", indicators, "indicators", version);
+  return { status: "success", ...result, last_modified: feed.lastModified || null };
+}
+
 async function syncYaraForge() {
   const data = await fetchJson(FEEDS.yara_forge.url, {
     headers: { "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" },
@@ -198,6 +220,7 @@ export default async function handler(req, res) {
     ["urlhaus", syncUrlhaus],
     ["threatfox", syncThreatFox],
     ["yara_forge", syncYaraForge],
+    ["certfr", syncCertFr],
   ];
   await Promise.all(tasks.map(async ([source, run]) => {
     try {
