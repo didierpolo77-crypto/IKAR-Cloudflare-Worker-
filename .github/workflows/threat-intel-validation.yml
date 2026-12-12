@@ -2,9 +2,9 @@ name: Threat intelligence ingestion validation
 
 on:
   pull_request:
-    branches: [main, feature/abusech-feed-normalizers-main]
+    branches: [main, feature/abusech-feed-normalizers-main, feature/circl-open-threat-feeds]
   push:
-    branches: [feature/threat-intel-auto-ingest, feature/abusech-feed-normalizers-main, feature/public-threat-feeds-certfr, feature/circl-open-threat-feeds]
+    branches: [feature/threat-intel-auto-ingest, feature/abusech-feed-normalizers-main, feature/public-threat-feeds-certfr, feature/circl-open-threat-feeds, feature/offseq-mirage-feeds]
 
 permissions:
   contents: read
