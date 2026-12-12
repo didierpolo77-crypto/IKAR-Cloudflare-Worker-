@@ -1,6 +1,11 @@
 name: IKAR public threat-intelligence mirror
 
 on:
+  push:
+    branches: [feature/github-actions-intel-mirror]
+    paths:
+      - ".github/workflows/ikar-public-intel-mirror.yml"
+      - "scripts/collect-public-intel.mjs"
   workflow_dispatch:
   schedule:
     - cron: "17 4 * * *"
