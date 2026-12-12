@@ -204,7 +204,24 @@ async function syncCisaKev() {
   };
 }
 
-async function syncTweetFeed() {\n  const [md5, sha256] = await Promise.all([\n    fetchJson(TWEETFEED_HASH_URLS.md5, {}, 4 * 1024 * 1024),\n    fetchJson(TWEETFEED_HASH_URLS.sha256, {}, 4 * 1024 * 1024),\n  ]);\n  const indicators = normalizeTweetFeedHashes({ md5, sha256 });\n  const result = await sendBatches("tweetfeed", indicators, "indicators", "rolling-7-day");\n  return {\n    status: "success",\n    ...result,\n    md5_received: indicators.filter((item) => item.tags.includes("md5")).length,\n    sha256_received: indicators.filter((item) => item.tags.includes("sha256")).length,\n    window: "7 days; daily overlap catches late community reports",\n    note: "CC0 community-reported hashes; independent validation is required and indicators remain monitoring-only.",\n  };\n}\n\nasync function syncYaraForge() {
+async function syncTweetFeed() {
+  const [md5, sha256] = await Promise.all([
+    fetchJson(TWEETFEED_HASH_URLS.md5, {}, 4 * 1024 * 1024),
+    fetchJson(TWEETFEED_HASH_URLS.sha256, {}, 4 * 1024 * 1024),
+  ]);
+  const indicators = normalizeTweetFeedHashes({ md5, sha256 });
+  const result = await sendBatches("tweetfeed", indicators, "indicators", "rolling-7-day");
+  return {
+    status: "success",
+    ...result,
+    md5_received: indicators.filter((item) => item.tags.includes("md5")).length,
+    sha256_received: indicators.filter((item) => item.tags.includes("sha256")).length,
+    window: "7 days; daily overlap catches late community reports",
+    note: "CC0 community-reported hashes; independent validation is required and indicators remain monitoring-only.",
+  };
+}
+
+async function syncYaraForge() {
   const data = await fetchJson(FEEDS.yara_forge.url, {
     headers: { "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" },
   });
