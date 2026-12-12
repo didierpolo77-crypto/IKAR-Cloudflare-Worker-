@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { normalizeCertFrHashes } from "../../lib/certfr-feed.js";
 import { normalizeCirclEvent, selectRecentCirclEvents } from "../../lib/circl-feed.js";
 import { normalizeOffseqFeed, OFFSEQ_FEED_URLS } from "../../lib/offseq-feed.js";
+import { normalizeCisaKev } from "../../lib/cisa-kev.js";
 
 const BASE44_INGEST_URL = (process.env.BASE44_THREAT_INTEL_INGEST_URL || "").trim();
 const BASE44_TOKEN = (process.env.BASE44_INGEST_TOKEN || "").trim();
@@ -12,6 +13,7 @@ const FEEDS = {
   certfr: { key: "certfr-misp-hashes", url: "https://misp.cert.ssi.gouv.fr/feed-misp/hashes.csv" },
   circl: { key: "circl-osint-misp", url: "https://www.circl.lu/doc/misp/feed-osint/" },
   offseq: { key: "offseq-mirage-community", url: "https://feeds.offseq.com/" },
+  cisa_kev: { key: "cisa-known-exploited-vulnerabilities", url: "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json" },
 };
 
 function send(res, status, body) {
@@ -185,6 +187,21 @@ async function syncOffseq() {
   };
 }
 
+async function syncCisaKev() {
+  const catalog = await fetchJson(FEEDS.cisa_kev.url, {}, 8 * 1024 * 1024);
+  const indicators = normalizeCisaKev(catalog);
+  const version = clean(catalog.catalogVersion, 40);
+  if (!version) throw new Error("cisa_kev_catalog_version_missing");
+  const result = await sendBatches("cisa_kev", indicators, "indicators", version);
+  return {
+    status: "success",
+    ...result,
+    catalog_version: version,
+    catalog_date: clean(catalog.dateReleased, 40),
+    declared_count: Number(catalog.count),
+  };
+}
+
 async function syncYaraForge() {
   const data = await fetchJson(FEEDS.yara_forge.url, {
     headers: { "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" },
@@ -225,6 +242,7 @@ export default async function handler(req, res) {
     ["certfr", syncCertFr],
     ["circl", syncCircl],
     ["offseq", syncOffseq],
+    ["cisa_kev", syncCisaKev],
   ];
   const results = {};
   await Promise.all(tasks.map(async ([source, run]) => {
