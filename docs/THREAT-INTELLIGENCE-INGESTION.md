@@ -27,6 +27,7 @@ The collector requires the Vercel Cron authorization header backed by `CRON_SECR
 - Botvrij hash feeds are not enabled yet because an explicit license covering redistribution in IKAR has not been confirmed. The MISP project lists Botvrij as a feed provider, but that alone is not treated as a redistribution license.
 - Botvrij hash feeds remain deferred until its redistribution terms are clarified. MISP lists Botvrij as a public OSINT feed, but that listing alone does not grant product redistribution rights.
 - ThreatCluster is deferred: public feeds are restricted to own-environment/non-commercial community defense; embedding or redistributing them in a product/service requires a license, and systematic corpus replication is prohibited.
+- ThreatView.io hashes are not enabled yet: the feeds are publicly accessible, but its published community-feed pages do not provide a clear data redistribution license. A feed being free to download is not treated as permission to redistribute it inside IKAR.
 
 ## Data quality and safety
 
@@ -34,6 +35,7 @@ The collector requires the Vercel Cron authorization header backed by `CRON_SECR
 - CIRCL imports only MISP attributes explicitly marked `to_ids`; unsupported or malformed values are discarded.
 - OffSeq values are validated by type; its short-lived IP/URL observations remain `monitoring`, with `validation_status=pending` and `distributable=false` until independent validation.
 - CISA KEV CVEs are vulnerability indicators, not file signatures; they remain `monitoring` and require matching against the phone's installed software before any device-level warning.
+- TweetFeed MD5 and SHA-256 are kept separate through algorithm tags and exact-length validation. TweetFeed explicitly states that its community reports are not independently verified; entries remain pending and must never be treated as confirmed malware solely because they appear in the feed.
 - SHA-256, SHA-1 and MD5 are validated independently and never relabelled as one another.
 - Indicators are deduplicated by type and value.
 - Provider errors are recorded as errors; an unavailable source is never reported as a clean result.
@@ -42,4 +44,4 @@ The collector requires the Vercel Cron authorization header backed by `CRON_SECR
 
 ## Schedule limitation
 
-The existing Vercel Hobby cron is daily. CIRCL processing uses a 72-hour overlap and a maximum of 40 recent events per run to reduce missed updates and limit runtime. OffSeq feeds are daily snapshots; the 7-day and 30-day windows are preserved as context. CISA KEV is checked daily using its declared catalog version and record count. The dashboard must show the last successful sync, records imported, source version and errors clearly.
+The existing Vercel Hobby cron is daily. CIRCL processing uses a 72-hour overlap and a maximum of 40 recent events per run to reduce missed updates and limit runtime. OffSeq feeds are daily snapshots; the 7-day and 30-day windows are preserved as context. CISA KEV is checked daily using its declared catalog version and record count. TweetFeed uses its rolling seven-day type-filtered API windows once daily; this overlap catches delayed community reports while keeping the pull bounded. The dashboard must show the last successful sync, records imported, source version and errors clearly.
