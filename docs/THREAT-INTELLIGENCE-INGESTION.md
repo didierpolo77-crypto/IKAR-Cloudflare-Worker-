@@ -18,6 +18,7 @@ The collector requires the Vercel Cron authorization header backed by `CRON_SECR
 | CIRCL OSINT MISP | to_ids hashes, IPs, domains and URLs | Daily feed; collector checks the last 72 hours and processes at most 40 recent events per run | CC BY 4.0; attribution retained in source tags and event references. |
 | YARA Forge Full | Latest release metadata | GitHub release metadata only | Rules are not counted as imported until the archive is downloaded, checksum-verified, compiled and tested with the Android engine. |
 | OffSeq Mirage | IPv4, payload/C2 URLs, SHA-256 payload hashes, exploited/exposed CVEs | Daily snapshot; IP/URL lists cover 7 days, hash list 30 days, CVE list 7 days | CC BY 4.0; attribution retained. Indicators are monitoring-only, pending validation and non-distributable by default. Current SHA-256 list may be empty. |
+| CISA KEV | CVEs known to be exploited in the wild | Full JSON catalog checked daily; catalog version and count verified | Public CISA catalog; CVEs are vulnerability intelligence, not malware file hashes. Imported entries remain monitoring/pending and are not treated as proof that the phone is vulnerable. |
 
 ## Sources deliberately not enabled
 
@@ -25,12 +26,14 @@ The collector requires the Vercel Cron authorization header backed by `CRON_SECR
 - ThreatCluster is deferred: its public feeds are limited to own-environment/non-commercial community defense; embedding or redistributing them in a product/service requires a license, and systematic corpus replication is prohibited.
 - Botvrij hash feeds are not enabled yet because an explicit license covering redistribution in IKAR has not been confirmed. The MISP project lists Botvrij as a feed provider, but that alone is not treated as a redistribution license.
 - Botvrij hash feeds remain deferred until its redistribution terms are clarified. MISP lists Botvrij as a public OSINT feed, but that listing alone does not grant product redistribution rights.
+- ThreatCluster is deferred: public feeds are restricted to own-environment/non-commercial community defense; embedding or redistributing them in a product/service requires a license, and systematic corpus replication is prohibited.
 
 ## Data quality and safety
 
 - Only indicators, hashes and descriptive metadata are ingested; malware binaries are never downloaded.
 - CIRCL imports only MISP attributes explicitly marked `to_ids`; unsupported or malformed values are discarded.
 - OffSeq values are validated by type; its short-lived IP/URL observations remain `monitoring`, with `validation_status=pending` and `distributable=false` until independent validation.
+- CISA KEV CVEs are vulnerability indicators, not file signatures; they remain `monitoring` and require matching against the phone's installed software before any device-level warning.
 - SHA-256, SHA-1 and MD5 are validated independently and never relabelled as one another.
 - Indicators are deduplicated by type and value.
 - Provider errors are recorded as errors; an unavailable source is never reported as a clean result.
@@ -39,4 +42,4 @@ The collector requires the Vercel Cron authorization header backed by `CRON_SECR
 
 ## Schedule limitation
 
-The existing Vercel Hobby cron is daily. CIRCL processing uses a 72-hour overlap and a maximum of 40 recent events per run to reduce missed updates and limit runtime. OffSeq feeds are daily snapshots; the 7-day and 30-day windows are preserved as context. The dashboard must show the last successful sync, records imported, source version and errors clearly.
+The existing Vercel Hobby cron is daily. CIRCL processing uses a 72-hour overlap and a maximum of 40 recent events per run to reduce missed updates and limit runtime. OffSeq feeds are daily snapshots; the 7-day and 30-day windows are preserved as context. CISA KEV is checked daily using its declared catalog version and record count. The dashboard must show the last successful sync, records imported, source version and errors clearly.
