@@ -17,13 +17,13 @@ The collector requires the Vercel Cron authorization header backed by `CRON_SECR
 | MalwareBazaar | `recent_detections`, 48 hours | SHA-256 and metadata for recent family-labelled samples. It does not download samples and does not include every unlabelled submission. |
 | URLhaus | `/v1/urls/recent/` | Recent malicious URLs (up to the provider's recent-feed limit); hostnames are stored separately. Offline URLs are retained as monitoring indicators, not treated as currently online. |
 | ThreatFox | `get_iocs`, 1 day | Recent IOCs; original confidence values are retained. Provider expiration and API rules apply. |
-| YARA Forge | Latest GitHub release metadata | Metadata only. The Full archive is not activated or represented as imported until its exact artifact is downloaded, checksum-verified, compiled with the Android YARA engine and tested. |
+| YARA Forge | Latest GitHub release metadata | Metadata only. The Full archive is not activated or represented as imported until its exact artifact is downloaded, checksum-verified, compiled with the Android YARA engine and tested. |\n| CERT-FR MISP public feed | `hashes.csv` | Public SHA-1 file hashes with threat references. Imported as SHA-1 indicators, never mislabeled as SHA-256. TLP:CLEAR public feed. |
 
-The collector uses the existing abuse.ch Auth-Key configured as `URLHAUS_AUTH_KEY` in Production and in the collector's Preview branch environment. URLhaus, ThreatFox and MalwareBazaar require an Auth-Key for their community APIs.
+The collector uses the existing abuse.ch Auth-Key configured as `URLHAUS_AUTH_KEY` in Production and in the collector's Preview branch environment. URLhaus, ThreatFox and MalwareBazaar require an Auth-Key for their community APIs. CERT-FR is a separate public MISP feed and does not use the abuse.ch key. Its `hashes.csv` records are SHA-1 values; they must remain SHA-1 and must not be promoted into the SHA-256 malware-hash catalogue.
 
 ## Safety and data quality
 
-- Only indicators, hashes and descriptive metadata are ingested; malware binaries are never downloaded.
+- Only indicators, hashes and descriptive metadata are ingested; malware binaries are never downloaded.\n- CERT-FR's public feed is labelled TLP:CLEAR by CERT-FR; its SHA-1 records are stored as generic hash indicators, separate from SHA-256 records.\n- OpenPhish Community Feed is not enabled: its free tier is restricted to personal/academic research and does not permit redistribution or business-operation use.
 - SHA-256 is the malware-file deduplication key. Indicator values are deduplicated per source.
 - Provider errors are recorded as errors; an unavailable source is never reported as a clean result.
 - Source confidence is stored only when supplied by the provider. No confidence probability is fabricated.
