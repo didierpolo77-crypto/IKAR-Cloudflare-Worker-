@@ -4,6 +4,7 @@ import { normalizeCirclEvent, selectRecentCirclEvents } from "../../lib/circl-fe
 import { normalizeOffseqFeed, OFFSEQ_FEED_URLS } from "../../lib/offseq-feed.js";
 import { normalizeCisaKev } from "../../lib/cisa-kev.js";
 import { normalizeTweetFeedHashes, TWEETFEED_HASH_URLS } from "../../lib/tweetfeed-hashes.js";
+import { normalizeAprensecHashes, APRENSEC_HASH_URL } from "../../lib/aprensec-feed.js";
 
 const BASE44_INGEST_URL = (process.env.BASE44_THREAT_INTEL_INGEST_URL || "").trim();
 const BASE44_TOKEN = (process.env.BASE44_INGEST_TOKEN || "").trim();
@@ -16,6 +17,7 @@ const FEEDS = {
   offseq: { key: "offseq-mirage-community", url: "https://feeds.offseq.com/" },
   cisa_kev: { key: "cisa-known-exploited-vulnerabilities", url: "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json" },
   tweetfeed: { key: "tweetfeed-community-hashes", url: "https://api.tweetfeed.live/v1/week" },
+  aprensec: { key: "aprensec-corroborated-malware-hashes", url: APRENSEC_HASH_URL },
 };
 
 function send(res, status, body) {
@@ -221,6 +223,23 @@ async function syncTweetFeed() {
   };
 }
 
+async function syncAprensec() {
+  const feed = await fetchText(APRENSEC_HASH_URL);
+  const parsed = normalizeAprensecHashes(feed.text);
+  const version = parsed.latest_listed || clean(feed.lastModified, 80) || "daily-snapshot";
+  const result = await sendBatches("aprensec", parsed.indicators, "indicators", version);
+  return {
+    status: "success",
+    ...result,
+    source_rows: parsed.rows_accepted,
+    sha256_received: parsed.counts.sha256,
+    sha1_received: parsed.counts.sha1,
+    md5_received: parsed.counts.md5,
+    license: "CC0-1.0",
+    validation: "Source says every entry is confirmed by two independent sources and checked against known-good files.",
+  };
+}
+
 async function syncYaraForge() {
   const data = await fetchJson(FEEDS.yara_forge.url, {
     headers: { "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" },
@@ -263,6 +282,7 @@ export default async function handler(req, res) {
     ["offseq", syncOffseq],
     ["cisa_kev", syncCisaKev],
     ["tweetfeed", syncTweetFeed],
+    ["aprensec", syncAprensec],
   ];
   const results = {};
   await Promise.all(tasks.map(async ([source, run]) => {
@@ -280,7 +300,7 @@ export default async function handler(req, res) {
     partial_success: failures > 0 && failures < tasks.length,
     scheduled_at: new Date().toISOString(),
     results,
-    note: "No malware samples are downloaded. CIRCL indicators are limited to recent MISP events and to_ids attributes. OffSeq indicators are time-windowed, monitoring-only and pending validation. TweetFeed hashes are CC0 community reports, monitoring-only and pending independent validation. YARA Forge remains metadata-only.",
+    note: "No malware samples are downloaded. CIRCL indicators are limited to recent MISP events and to_ids attributes. OffSeq indicators are time-windowed, monitoring-only and pending validation. TweetFeed hashes are CC0 community reports, monitoring-only and pending independent validation. Aprensec hashes are CC0 and source-corroborated by two independent sources. YARA Forge remains metadata-only.",
   });
 }
 
