@@ -261,7 +261,8 @@ export default async function handler(req, res) {
     ["certfr", syncCertFr],
     ["circl", syncCircl],
     ["offseq", syncOffseq],
-    ["cisa_kev", syncCisaKev],\n    ["tweetfeed", syncTweetFeed],
+    ["cisa_kev", syncCisaKev],
+    ["tweetfeed", syncTweetFeed],
   ];
   const results = {};
   await Promise.all(tasks.map(async ([source, run]) => {
